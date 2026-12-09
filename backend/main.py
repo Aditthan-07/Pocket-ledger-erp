@@ -3,6 +3,8 @@ Pocket Ledger ERP - FastAPI Main Application Entry Point
 NIT Tiruchirappalli CDI Winter Internship Specification
 """
 
+from contextlib import asynccontextmanager
+import os
 import sys
 from pathlib import Path
 from datetime import datetime, timezone
@@ -43,17 +45,31 @@ from backend.routers.inventory_production import router as inventory_production_
 from backend.routers.sales_billing import router as sales_billing_router
 from backend.routers.reports_dashboard import router as reports_dashboard_router
 
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    """Ensure database tables exist on server startup."""
+    init_db()
+    yield
+
+
 app = FastAPI(
     title="Pocket Ledger API",
     version="1.0.0",
     description="Production-grade Order-to-Audit ERP Prototype for South Indian Packaged Snacks Manufacturing",
+    lifespan=lifespan,
 )
 
 # Enable CORS for frontend Vite development server and production
+allowed_origins_env = os.getenv("ALLOWED_ORIGINS", "")
+allowed_origins = (
+    [origin.strip() for origin in allowed_origins_env.split(",") if origin.strip()]
+    if allowed_origins_env
+    else ["*"]
+)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],  # Permits all origins during development
-    allow_credentials=True,
+    allow_origins=allowed_origins,
+    allow_credentials=bool(allowed_origins_env and allowed_origins != ["*"]),
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -62,12 +78,6 @@ app.add_middleware(
 app.include_router(inventory_production_router)
 app.include_router(sales_billing_router)
 app.include_router(reports_dashboard_router)
-
-
-@app.on_event("startup")
-def on_startup():
-    """Ensure database tables exist on server startup."""
-    init_db()
 
 
 @app.get("/api/health", tags=["System"])
@@ -215,8 +225,14 @@ if DIST_DIR.exists() and (DIST_DIR / "index.html").exists():
         # Allow API routes, docs, and schema to pass through
         if full_path.startswith("api") or full_path.startswith("docs") or full_path.startswith("openapi.json"):
             raise HTTPException(status_code=404, detail="API endpoint not found.")
-        file_path = DIST_DIR / full_path
-        if full_path and file_path.is_file() and not file_path.name == "index.html":
+        dist_root = DIST_DIR.resolve()
+        file_path = (dist_root / full_path).resolve()
+        if (
+            full_path
+            and file_path.is_relative_to(dist_root)
+            and file_path.is_file()
+            and file_path.name != "index.html"
+        ):
             return FileResponse(file_path)
         return FileResponse(
             DIST_DIR / "index.html",
