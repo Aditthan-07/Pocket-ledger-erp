@@ -39,7 +39,16 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
     let errorDetail = res.statusText;
     try {
       const errorJson = await res.json();
-      errorDetail = errorJson.detail || errorDetail;
+      if (typeof errorJson?.detail === 'string' && errorJson.detail.trim()) {
+        errorDetail = errorJson.detail;
+      } else if (Array.isArray(errorJson?.detail) && errorJson.detail.length > 0) {
+        const msgs = errorJson.detail
+          .map((item: { msg?: string }) => item?.msg)
+          .filter(Boolean);
+        if (msgs.length > 0) {
+          errorDetail = msgs.join('; ');
+        }
+      }
     } catch {
       // Ignore json parse error
     }
