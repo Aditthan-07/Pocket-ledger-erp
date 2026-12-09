@@ -506,12 +506,19 @@ def run_benchmark_verification():
         print("=" * 65 + "\n")
 
     finally:
+        app.dependency_overrides.clear()
         db.close()
+        test_engine.dispose()
         # Clean up temporary test DB
         try:
             os.remove(temp_db_path)
         except Exception:
             pass
+
+
+def test_phase2_benchmark():
+    """Pytest entry point for Section 5 Phase 2 benchmark suite."""
+    run_benchmark_verification()
 
 
 if __name__ == "__main__":

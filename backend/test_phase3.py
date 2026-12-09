@@ -604,11 +604,18 @@ def run_full_section_5_end_to_end():
         print("=" * 70 + "\n")
 
     finally:
+        app.dependency_overrides.clear()
         db.close()
+        test_engine.dispose()
         try:
             os.remove(temp_db_path)
         except Exception:
             pass
+
+
+def test_phase3_end_to_end():
+    """Pytest entry point for Section 5 Phase 3 end-to-end suite."""
+    run_full_section_5_end_to_end()
 
 
 if __name__ == "__main__":
